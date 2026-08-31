@@ -53,12 +53,13 @@ Environment variables:
 
 ### `GET /health`
 
-Returns service health.
+Returns service health. Liveness stays `healthy` even when a SKU reservation queue is deep; `max_reservation_queue` is included for checkout saturation alerting.
 
 ```json
 {
   "status": "healthy",
-  "service": "order-service"
+  "service": "order-service",
+  "max_reservation_queue": 0
 }
 ```
 
@@ -155,4 +156,4 @@ INFO checkout_completed request_id=ord_123 duration_ms=184
 
 ## Inventory validation v3
 
-Recent releases use **inventory-validation-v3**, a SKU-level reservation locking mechanism intended to prevent overselling during high-volume campaigns. The flow acquires a per-SKU lock, re-checks availability, persists the reservation, and releases the lock before order creation.
+Recent releases use **inventory-validation-v3**, a SKU-level reservation locking mechanism intended to prevent overselling during high-volume campaigns. The lock covers only the in-memory availability check and decrement. Reservation persistence runs after the lock is released so campaign traffic for a hot SKU is not serialised behind write latency. Timed-out waiters unlink from the lock queue so a single timeout cannot poison later checkouts.

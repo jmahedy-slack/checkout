@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { InventoryRepository } from '../src/inventory/inventory.repository.js';
-import { InventoryService } from '../src/inventory/inventory.service.js';
+import { InventoryService, inventoryService } from '../src/inventory/inventory.service.js';
+import { skuLockManager } from '../src/inventory/sku-lock.manager.js';
 import { OrderRepository } from '../src/orders/order.repository.js';
 import { OrderService } from '../src/orders/order.service.js';
 import { CheckoutService } from '../src/checkout/checkout.service.js';
@@ -12,6 +13,7 @@ describe('CheckoutService', () => {
   let checkout: CheckoutService;
 
   beforeEach(() => {
+    skuLockManager.reset();
     const inventoryRepo = new InventoryRepository();
     const orderRepo = new OrderRepository();
     checkout = new CheckoutService(
@@ -97,8 +99,8 @@ describe('CheckoutService', () => {
     expect(first.orderId).not.toBe(second.orderId);
   });
 
-  it('handles moderate concurrent checkout requests', async () => {
-    const requests = Array.from({ length: 5 }, (_, index) =>
+  it('handles campaign-level concurrent checkout requests for one SKU', async () => {
+    const requests = Array.from({ length: 30 }, (_, index) =>
       checkout.checkout(
         {
           customerId: `demo-customer-${index}`,
@@ -117,13 +119,15 @@ describe('HTTP API', () => {
   let app: Express;
 
   beforeEach(() => {
+    inventoryService.reset();
     app = createApp();
   });
 
   it('returns health status', async () => {
     const response = await request(app).get('/health');
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'healthy', service: 'order-service' });
+    expect(response.body).toMatchObject({ status: 'healthy', service: 'order-service' });
+    expect(response.body.max_reservation_queue).toBeGreaterThanOrEqual(0);
   });
 
   it('accepts checkout over HTTP', async () => {
