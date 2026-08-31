@@ -1,8 +1,9 @@
 export const COLS = 20;
 export const ROWS = 20;
-export const START_TICK_MS = 140;
-export const MIN_TICK_MS = 70;
+export const START_TICK_MS = 180;
+export const MIN_TICK_MS = 90;
 export const SCORE_PER_BERRY = 10;
+export const START_HEAD = { x: 10, y: 10 };
 
 export const DIRS = {
   up: { x: 0, y: -1 },
@@ -27,7 +28,7 @@ function snakeFromHead(head, dir, length = 3) {
 }
 
 export function createGame({ rng = Math.random } = {}) {
-  let snake = snakeFromHead({ x: 8, y: 10 }, DIRS.right);
+  let snake = snakeFromHead(START_HEAD, DIRS.right);
   let direction = DIRS.right;
   let queuedDirection = DIRS.right;
   let berry = { x: 14, y: 10 };
@@ -54,7 +55,7 @@ export function createGame({ rng = Math.random } = {}) {
   }
 
   function reset() {
-    snake = snakeFromHead({ x: 8, y: 10 }, DIRS.right);
+    snake = snakeFromHead(START_HEAD, DIRS.right);
     direction = DIRS.right;
     queuedDirection = DIRS.right;
     score = 0;
@@ -63,7 +64,7 @@ export function createGame({ rng = Math.random } = {}) {
   }
 
   function face(dir) {
-    snake = snakeFromHead({ x: 8, y: 10 }, dir);
+    snake = snakeFromHead(START_HEAD, dir);
     direction = dir;
     queuedDirection = dir;
   }

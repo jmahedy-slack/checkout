@@ -61,7 +61,7 @@ describe('Wild Snake engine', () => {
   });
 
   it('grows and scores when eating a berry', () => {
-    const coords = [9 / COLS, 10 / ROWS, 0.2, 0.2];
+    const coords = [11 / COLS, 10 / ROWS, 0.2, 0.2];
     let calls = 0;
     const game = createGame({
       rng: () => coords[Math.min(calls++, coords.length - 1)],
@@ -73,8 +73,8 @@ describe('Wild Snake engine', () => {
     expect(state.score).toBe(10);
     expect(state.length).toBe(4);
     expect(state.running).toBe(true);
-    expect(state.snake[0]).toEqual({ x: 9, y: 10 });
-    expect(state.berry).not.toEqual({ x: 9, y: 10 });
+    expect(state.snake[0]).toEqual({ x: 11, y: 10 });
+    expect(state.berry).not.toEqual({ x: 11, y: 10 });
   });
 
   it('ends the run when the snake hits a wall', () => {
