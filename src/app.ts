@@ -24,7 +24,7 @@ export function createApp() {
     });
   });
 
-  app.get('/snake', (_req, res) => {
+  app.get(['/snake', '/snake/'], (_req, res) => {
     res.sendFile(path.join(snakeDir, 'index.html'));
   });
   app.use('/snake', express.static(snakeDir));
