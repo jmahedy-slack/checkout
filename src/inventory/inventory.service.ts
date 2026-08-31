@@ -82,10 +82,9 @@ export class InventoryService {
    *
    * Campaign-safe reservation flow:
    * 1. Acquire SKU-level reservation lock
-   * 2. Re-check availability under lock
-   * 3. Persist reservation (simulated write latency)
-   * 4. Decrement available inventory
-   * 5. Release lock
+   * 2. Re-check availability and decrement under lock (no I/O)
+   * 3. Release lock
+   * 4. Persist reservation (simulated write latency, not on the lock)
    *
    * Added to prevent overselling when multiple checkout requests target the same SKU
    * during high-demand campaigns.
@@ -113,9 +112,8 @@ export class InventoryService {
           );
         }
 
-        // Simulate reservation persistence during campaign traffic.
-        await delay(RESERVATION_PERSISTENCE_MS);
-
+        // Decrement under lock with no await. Holding the SKU lock across the
+        // persistence delay serialises campaign traffic and trips the 5s timeout.
         this.repository.reserve(item.sku, item.quantity);
         const reservationId = randomUUID();
         reservations.push({
@@ -133,6 +131,9 @@ export class InventoryService {
       } finally {
         lock.release();
       }
+
+      // Persist after release so other checkouts for this SKU can proceed.
+      await delay(RESERVATION_PERSISTENCE_MS);
     }
 
     logger.info('reservation_completed', {

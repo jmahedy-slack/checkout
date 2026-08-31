@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { InventoryRepository } from '../src/inventory/inventory.repository.js';
 import { InventoryService } from '../src/inventory/inventory.service.js';
-import { skuLockManager } from '../src/inventory/sku-lock.manager.js';
+import { SkuLockTimeoutError, skuLockManager } from '../src/inventory/sku-lock.manager.js';
 
 describe('InventoryService reservation locking', () => {
   let repository: InventoryRepository;
@@ -34,5 +34,60 @@ describe('InventoryService reservation locking', () => {
 
     expect(repository.getAvailable('NW-DEO-NAT-50')).toBe(85);
     expect(repository.getAvailable('NW-BODY-WASH-250')).toBe(63);
+  });
+
+  it('recovers after a waiter times out instead of poisoning the SKU lock', async () => {
+    const holder = await skuLockManager.acquire('NW-DEO-REFILL-50', {
+      timeoutMs: 5_000,
+      requestId: 'holder',
+    });
+
+    await expect(
+      skuLockManager.acquire('NW-DEO-REFILL-50', {
+        timeoutMs: 40,
+        requestId: 'timed-out-waiter',
+      }),
+    ).rejects.toBeInstanceOf(SkuLockTimeoutError);
+
+    holder.release();
+
+    const recovered = await skuLockManager.acquire('NW-DEO-REFILL-50', {
+      timeoutMs: 200,
+      requestId: 'after-timeout',
+    });
+    expect(recovered.lockWaitMs).toBeLessThan(200);
+    recovered.release();
+  });
+
+  it('does not serialise reservation persistence for a campaign hot SKU', async () => {
+    const started = Date.now();
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        service.reserveItemsV3(
+          [{ sku: 'NW-DEO-REFILL-50', quantity: 1 }],
+          `campaign-${index}`,
+        ),
+      ),
+    );
+
+    // 10 serialised 200ms persists would take ~2s. Parallel persist should finish
+    // in one persist window plus lock overhead.
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(repository.getAvailable('NW-DEO-REFILL-50')).toBe(114);
+  });
+
+  it('does not oversell under campaign-level concurrency', async () => {
+    const attempts = Array.from({ length: 200 }, (_, index) =>
+      service
+        .reserveItemsV3([{ sku: 'NW-DEO-REFILL-50', quantity: 1 }], `burst-${index}`)
+        .then(() => 'ok' as const)
+        .catch((error: unknown) => (error instanceof Error ? error.message : 'error')),
+    );
+
+    const results = await Promise.all(attempts);
+    const succeeded = results.filter((result) => result === 'ok').length;
+
+    expect(succeeded).toBe(124);
+    expect(repository.getAvailable('NW-DEO-REFILL-50')).toBe(0);
   });
 });
