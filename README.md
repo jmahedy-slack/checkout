@@ -41,6 +41,8 @@ npm run dev
 
 The service listens on port `3000` by default.
 
+Open [http://localhost:3000/snake](http://localhost:3000/snake) for **Wild Snake**, a browser snake game. Use arrow keys or WASD to move, Space to pause, and Enter to restart. Score is kept in the browser.
+
 Environment variables:
 
 | Variable | Default | Description |
@@ -61,6 +63,10 @@ Returns service health.
   "service": "order-service"
 }
 ```
+
+### `GET /snake`
+
+Serves **Wild Snake**, a browser snake game. Static assets live under `/snake/`.
 
 ### `GET /inventory`
 

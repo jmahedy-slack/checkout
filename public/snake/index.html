@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wild Snake · We Are Wild</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/snake/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <p class="eyebrow">We Are Wild</p>
+        <h1>Wild Snake</h1>
+        <p class="lede">Forage berries. Grow longer. Don’t get caught.</p>
+      </header>
+
+      <section class="stage" aria-label="Wild Snake game">
+        <div class="hud">
+          <div class="stat">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="score">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Best</span>
+            <span class="stat-value" id="best">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Length</span>
+            <span class="stat-value" id="length">3</span>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <canvas id="board" width="480" height="480" aria-label="Game board"></canvas>
+          <div class="overlay" id="overlay">
+            <p class="overlay-kicker" id="overlay-kicker">Ready when you are</p>
+            <h2 id="overlay-title">Enter the thicket</h2>
+            <p class="overlay-copy" id="overlay-copy">
+              Click start, then press a direction. Arrow keys or WASD to move. Space to pause.
+            </p>
+            <button type="button" class="play-btn" id="play-btn">Start foraging</button>
+          </div>
+        </div>
+
+        <div class="dpad" aria-label="On-screen controls">
+          <button type="button" data-dir="up" class="pad-btn pad-up" aria-label="Up">▲</button>
+          <button type="button" data-dir="left" class="pad-btn pad-left" aria-label="Left">◀</button>
+          <button type="button" data-dir="down" class="pad-btn pad-down" aria-label="Down">▼</button>
+          <button type="button" data-dir="right" class="pad-btn pad-right" aria-label="Right">▶</button>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <p>Desktop: arrows / WASD · Space pauses · Enter restarts</p>
+      </footer>
+    </div>
+    <script type="module" src="/snake/game.js"></script>
+  </body>
+</html>
