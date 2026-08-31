@@ -211,6 +211,10 @@ const keyMap = {
 };
 
 document.addEventListener("keydown", (event) => {
+  if (event.repeat) {
+    event.preventDefault();
+    return;
+  }
   const mapped = keyMap[event.key];
   if (mapped) {
     event.preventDefault();
