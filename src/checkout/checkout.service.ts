@@ -1,5 +1,5 @@
 import { logger } from '../utils/logger.js';
-import { InventoryError, InventoryService, inventoryService } from '../inventory/inventory.service.js';
+import { InventoryError, InventoryService, SkuLockTimeoutError, inventoryService } from '../inventory/inventory.service.js';
 import { OrderService, orderService } from '../orders/order.service.js';
 
 export interface CheckoutItem {
@@ -65,7 +65,7 @@ export class CheckoutService {
 
     try {
       this.inventory.validateItems(request.items, requestId);
-      this.inventory.reserveItems(request.items, requestId);
+      await this.inventory.reserveItems(request.items, requestId);
       const order = this.orders.createOrder(
         {
           customerId: request.customerId,
@@ -87,9 +87,26 @@ export class CheckoutService {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown checkout error';
+      const stage =
+        error instanceof InventoryError || error instanceof SkuLockTimeoutError
+          ? 'inventory_validation'
+          : 'checkout';
+
+      if (error instanceof SkuLockTimeoutError) {
+        logger.error('checkout_failed', {
+          request_id: requestId,
+          stage: 'inventory_validation',
+          error: 'inventory reservation timed out',
+          checkout_result: 'failed',
+          duration_ms: Date.now() - started,
+          sku: error.sku,
+        });
+        throw new InventoryError('RESERVATION_TIMEOUT', message, error.sku);
+      }
+
       logger.error('checkout_failed', {
         request_id: requestId,
-        stage: error instanceof InventoryError ? 'inventory_validation' : 'checkout',
+        stage,
         error: message,
         checkout_result: 'failed',
         duration_ms: Date.now() - started,

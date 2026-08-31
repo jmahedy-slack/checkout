@@ -2,6 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { logger } from '../utils/logger.js';
 import { InventoryRepository, defaultInventoryRepository } from './inventory.repository.js';
 import type { InventoryCheckResult, ReservationResult } from './inventory.types.js';
+import {
+  INVENTORY_VALIDATION_TIMEOUT_MS,
+  RESERVATION_PERSISTENCE_MS,
+  SkuLockTimeoutError,
+  skuLockManager,
+} from './sku-lock.manager.js';
+import { delay } from './sku-lock.utils.js';
 
 export class InventoryService {
   constructor(private readonly repository: InventoryRepository = defaultInventoryRepository) {}
@@ -70,27 +77,62 @@ export class InventoryService {
     return results;
   }
 
-  reserveItems(
+  /**
+   * inventory-validation-v3
+   *
+   * Campaign-safe reservation flow:
+   * 1. Acquire SKU-level reservation lock
+   * 2. Re-check availability under lock
+   * 3. Persist reservation (simulated write latency)
+   * 4. Decrement available inventory
+   * 5. Release lock
+   *
+   * Added to prevent overselling when multiple checkout requests target the same SKU
+   * during high-demand campaigns.
+   */
+  async reserveItemsV3(
     items: Array<{ sku: string; quantity: number }>,
     requestId: string,
-  ): ReservationResult[] {
+  ): Promise<ReservationResult[]> {
     const started = Date.now();
     const reservations: ReservationResult[] = [];
 
     for (const item of items) {
-      this.repository.reserve(item.sku, item.quantity);
-      const reservationId = randomUUID();
-      reservations.push({
-        sku: item.sku,
-        quantity: item.quantity,
-        reservationId,
+      const lock = await skuLockManager.acquire(item.sku, {
+        timeoutMs: INVENTORY_VALIDATION_TIMEOUT_MS,
+        requestId,
       });
 
-      logger.info('reservation_created', {
-        request_id: requestId,
-        sku: item.sku,
-        quantity: item.quantity,
-      });
+      try {
+        const available = this.repository.getAvailable(item.sku);
+        if (available < item.quantity) {
+          throw new InventoryError(
+            'INSUFFICIENT_INVENTORY',
+            `Insufficient inventory for SKU ${item.sku}`,
+            item.sku,
+          );
+        }
+
+        // Simulate reservation persistence during campaign traffic.
+        await delay(RESERVATION_PERSISTENCE_MS);
+
+        this.repository.reserve(item.sku, item.quantity);
+        const reservationId = randomUUID();
+        reservations.push({
+          sku: item.sku,
+          quantity: item.quantity,
+          reservationId,
+        });
+
+        logger.info('reservation_created', {
+          request_id: requestId,
+          sku: item.sku,
+          quantity: item.quantity,
+          lock_wait_ms: lock.lockWaitMs,
+        });
+      } finally {
+        lock.release();
+      }
     }
 
     logger.info('reservation_completed', {
@@ -101,18 +143,26 @@ export class InventoryService {
     return reservations;
   }
 
+  async reserveItems(
+    items: Array<{ sku: string; quantity: number }>,
+    requestId: string,
+  ): Promise<ReservationResult[]> {
+    return this.reserveItemsV3(items, requestId);
+  }
+
   getSnapshot(): ReturnType<InventoryRepository['listProducts']> {
     return this.repository.listProducts();
   }
 
   reset(): void {
     this.repository.reset();
+    skuLockManager.reset();
   }
 }
 
 export class InventoryError extends Error {
   constructor(
-    public readonly code: 'INVALID_SKU' | 'INSUFFICIENT_INVENTORY',
+    public readonly code: 'INVALID_SKU' | 'INSUFFICIENT_INVENTORY' | 'RESERVATION_TIMEOUT',
     message: string,
     public readonly sku?: string,
   ) {
@@ -121,4 +171,5 @@ export class InventoryError extends Error {
   }
 }
 
+export { SkuLockTimeoutError };
 export const inventoryService = new InventoryService();

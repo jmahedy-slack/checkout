@@ -8,9 +8,12 @@ Simulates a Shopify-style checkout pipeline:
 
 1. Validate request
 2. Check inventory
-3. Reserve inventory
-4. Create order
-5. Return confirmation
+3. Acquire SKU reservation lock
+4. Re-check availability and reserve inventory
+5. Create order
+6. Return confirmation
+
+The service is designed for internal demos of checkout, inventory reservation, and operational observability.
 
 ## Architecture
 
@@ -20,6 +23,7 @@ flowchart LR
   checkoutApi --> inventoryService[InventoryService]
   checkoutApi --> orderService[OrderService]
   inventoryService --> inventoryRepo[InventoryRepository]
+  inventoryService --> skuLock[SkuLockManager]
   orderService --> orderRepo[OrderRepository]
 ```
 
@@ -37,11 +41,30 @@ npm run dev
 
 The service listens on port `3000` by default.
 
+Environment variables:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `INVENTORY_VALIDATION_TIMEOUT_MS` | `5000` | Reservation lock wait timeout |
+| `RESERVATION_PERSISTENCE_MS` | `200` | Simulated reservation write latency |
+
 ## API endpoints
 
 ### `GET /health`
 
 Returns service health.
+
+```json
+{
+  "status": "healthy",
+  "service": "order-service"
+}
+```
+
+### `GET /inventory`
+
+Returns current demo inventory snapshot.
 
 ### `POST /checkout`
 
@@ -78,12 +101,58 @@ Example response:
 | NW-SHAMPOO-75 | Shampoo Bar | 52 |
 | NW-BUNDLE-CARE | Body Care Bundle | 38 |
 
+`NW-DEO-REFILL-50` is seeded with the highest starting inventory to reflect campaign demand.
+
 ## Testing
 
 ```bash
 npm test
 ```
 
+The suite covers successful checkout, insufficient inventory, invalid SKUs, invalid requests, order creation, moderate concurrency, and SKU reservation locking behaviour.
+
+## Load testing
+
+Start the service locally, then run:
+
+```bash
+npm run load-test -- --concurrency=5
+npm run load-test -- --concurrency=30
+```
+
+Optional flags:
+
+- `--requests=30`
+- `--sku=NW-DEO-REFILL-50`
+- `--base-url=http://localhost:3000`
+
+The utility reports request count, successful/failed checkouts, average latency, and p95 latency.
+
 ## Logging
 
-Structured logs include request ID, route, SKU, validation/reservation timings, and checkout result.
+Structured logs include:
+
+- timestamp
+- level
+- request ID
+- route
+- SKU
+- inventory validation duration
+- reservation duration
+- lock wait time
+- checkout result
+- errors
+
+Example:
+
+```text
+INFO checkout_started request_id=ord_123 sku=NW-DEO-REFILL-50
+INFO inventory_available request_id=ord_123 quantity=124
+INFO reservation_created request_id=ord_123 sku=NW-DEO-REFILL-50
+INFO order_created request_id=ord_123 order_id=WW-50001
+INFO checkout_completed request_id=ord_123 duration_ms=184
+```
+
+## Inventory validation v3
+
+Recent releases use **inventory-validation-v3**, a SKU-level reservation locking mechanism intended to prevent overselling during high-volume campaigns. The flow acquires a per-SKU lock, re-checks availability, persists the reservation, and releases the lock before order creation.

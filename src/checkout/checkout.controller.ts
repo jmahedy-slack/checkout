@@ -30,8 +30,16 @@ export function mapCheckoutError(error: unknown): { status: number; body: Record
   }
 
   if (error instanceof InventoryError) {
-    const status = error.code === 'INVALID_SKU' ? 400 : 409;
-    return { status, body: { error: error.code, message: error.message, sku: error.sku ?? '' } };
+    if (error.code === 'INVALID_SKU') {
+      return { status: 400, body: { error: error.code, message: error.message, sku: error.sku ?? '' } };
+    }
+    if (error.code === 'RESERVATION_TIMEOUT') {
+      return {
+        status: 504,
+        body: { error: error.code, message: error.message, sku: error.sku ?? '' },
+      };
+    }
+    return { status: 409, body: { error: error.code, message: error.message, sku: error.sku ?? '' } };
   }
 
   return { status: 500, body: { error: 'INTERNAL_ERROR', message: 'Unexpected checkout failure' } };

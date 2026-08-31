@@ -29,9 +29,9 @@ describe('InventoryService', () => {
     ).toThrow(/Insufficient inventory/);
   });
 
-  it('reserves inventory and decrements availability', () => {
+  it('reserves inventory and decrements availability', async () => {
     service.validateItems([{ sku: 'NW-DEO-NAT-50', quantity: 2 }], 'test-req');
-    service.reserveItems([{ sku: 'NW-DEO-NAT-50', quantity: 2 }], 'test-req');
+    await service.reserveItems([{ sku: 'NW-DEO-NAT-50', quantity: 2 }], 'test-req');
     expect(repository.getAvailable('NW-DEO-NAT-50')).toBe(84);
   });
 });
