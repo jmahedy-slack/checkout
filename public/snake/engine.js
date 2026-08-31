@@ -16,6 +16,10 @@ export function opposite(a, b) {
   return a.x + b.x === 0 && a.y + b.y === 0;
 }
 
+export function sameDir(a, b) {
+  return a.x === b.x && a.y === b.y;
+}
+
 function keyOf(x, y) {
   return `${x},${y}`;
 }
@@ -110,7 +114,7 @@ export function createGame({ rng = Math.random } = {}) {
       awaitingInput = false;
       return snapshot();
     }
-    if (!opposite(next, direction)) {
+    if (!opposite(next, direction) && sameDir(queuedDirection, direction)) {
       queuedDirection = next;
     }
     return snapshot();

@@ -101,4 +101,34 @@ describe('Wild Snake engine', () => {
     expect(moved.snake[0].x).toBeGreaterThan(ignored.snake[0].x);
     expect(moved.running).toBe(true);
   });
+
+  it('ignores a second turn in the same tick so a buffered reverse cannot hit the body', () => {
+    const game = createGame({ rng: () => 0.9 });
+    game.start({ initialDir: DIRS.right });
+    game.step();
+    game.queueDir(DIRS.up);
+    game.queueDir(DIRS.left);
+
+    const turned = game.step();
+    expect(turned.running).toBe(true);
+    expect(turned.snake[0].y).toBeLessThan(10);
+    expect(turned.snake[0].x).toBe(11);
+  });
+
+  it('keeps running after eating a berry', () => {
+    const coords = [11 / COLS, 10 / ROWS, 0.2, 0.2];
+    let calls = 0;
+    const game = createGame({
+      rng: () => coords[Math.min(calls++, coords.length - 1)],
+    });
+    game.start({ initialDir: DIRS.right });
+    const ate = game.step();
+    expect(ate.score).toBe(10);
+    expect(ate.running).toBe(true);
+
+    const after = game.step();
+    expect(after.running).toBe(true);
+    expect(after.snake[0]).toEqual({ x: 12, y: 10 });
+    expect(after.length).toBe(4);
+  });
 });
